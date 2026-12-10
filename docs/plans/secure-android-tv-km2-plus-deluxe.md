@@ -1,17 +1,17 @@
 # Secure Android TV platform — KM2 Plus Deluxe
 
-**Status:** Approved direction, implementation NOT started  
+**Status:** Requirements clarified; implementation NOT started  
 **Last research review:** 10 December 2026  
 **Device:** MECOOL KM2 Plus **Deluxe** (not ordinary KM2 Plus)  
-**Application:** Kodi is the media centre/player. Do **not** build a competing player.  
+**Application:** General-purpose minimal Android TV installation; ordinary apps, app stores and USB/HDD access. Kodi is an optional media application, not the OS.  
 **Platform name (working):** SimpleOS; minimal launcher in this repository  
 **Safety principle:** no firmware writes until a recovery path and an authorised custom boot have both been demonstrated.
 
 ## Executive decision
 
-Build an independent, open-source, ad-free TV launcher that starts Kodi and basic Android settings. In parallel, perform read-only hardware, firmware, malware and Wi-Fi research. A minimalist AOSP-derived firmware is the desired outcome, **conditional** on verified bootloader access, driver support, recovery and security properties. A visually clean launcher is **not** evidence that vendor malware has been removed.
+Build an independent, open-source, ad-free **general-purpose Android TV installation**, with a normal app runtime, standard app installer, simple launcher/app drawer, app stores usable without mandatory sign-in, and access to attached USB/HDD drives. Kodi is one supported app, not the only app or a mandatory launcher destination. In parallel, perform read-only hardware, firmware, malware and Wi-Fi research. A minimalist AOSP-derived firmware is the desired outcome, **conditional** on verified bootloader access, driver support, recovery and security properties. A visually clean launcher is **not** evidence that vendor malware has been removed.
 
-Do **not** spend time expanding the existing Kotlin media library, TMDB integration or Media3 player for this project. Kodi handles library indexing, playback, codecs, SMB/NFS shares, subtitles, resume and media UI. Keep the existing app and draft PR #1 untouched until a separate decision about archival or repurposing.
+Do **not** spend time expanding the existing Kotlin media library, TMDB integration or Media3 player for this project. Kodi handles media-centre functionality when installed. The OS must also support other ordinary Android applications, file managers, browsers, utilities and TV apps. Keep the existing app and draft PR #1 untouched until a separate decision about archival or repurposing.
 
 **Why two tracks?** A launcher offers a usable ad-free experience without risking the device. True control of background telemetry, privileged components, boot-time persistence and firmware security requires replacing or independently validating the operating system.
 
@@ -19,14 +19,17 @@ Do **not** spend time expanding the existing Kotlin media library, TMDB integrat
 
 ### Functional acceptance criteria
 
-- Boot or Home opens a small, remote-controlled, advertisement-free launcher: Kodi, Apps, Settings, Files/USB (optional), Network, Power (only supported actions).
-- Kodi opens and is controllable entirely via the original D-pad remote; Back/Home reliably return to the launcher; fallback to Android Settings remains available.
-- Local USB video and network shares work in Kodi without signing into Google, MECOOL or Netflix. No cloud account is required for local use.
-- Optional additional apps can be explicitly installed; never preinstall Netflix, promotional stores or recommendation services.
-- Settings remain accessible for Wi-Fi, Ethernet, Bluetooth/remote, time, sound, display, HDMI CEC, USB and app permissions.
-- Correct 1080p/4K output, working audio, dynamic refresh where feasible, common codecs and subtitles; HDR, Dolby formats and licensed DRM are conditional on legitimate available vendor support and must be disclosed honestly if lost.
-- Offline mode works with no unsolicited network traffic from launcher and no unexpected privileged network traffic from final OS. Network activity from Kodi is conditional on its explicit settings/add-ons and must be audited.
-- Firmware upgrades, if developed, are signed, recoverable and not silently forced.
+- Boot directly to a minimal, remote-friendly, advertisement-free Home screen with **All Apps**, **Store**, **Files/USB**, **Settings**, **Network** and configurable favourites. Kodi may be pinned when installed; it must not be the only accessible app.
+- Standard Android application framework, package manager, installer, uninstall/update/permission settings, app switching and normal intents must remain operational. No mandatory accounts for OS use or local media.
+- Default account-free store: **F-Droid**. Evaluate **Aurora Store anonymous mode** for many Play-distributed free applications and **Open Shelf** for TV-friendly open-source apps; stores are independently removable. No silent APK installation.
+- **Google Play Store / Google Play Services only if legitimately licensed, compatible and authorised for the exact custom build**. Google sign-in is optional and cannot be required to boot/use the system. AOSP does not contain GMS. Do not copy Google packages from stock firmware into an unlicensed custom ROM.
+- Manual APK installation from trusted publisher releases, with Android signature verification, origin display, normal installer confirmation, ability to uninstall and security-conscious updating. Where split-APK/bundle support is needed, use a vetted installer.
+- Support broad Android app categories, not guaranteed every app: TV apps work with a D-pad; phone/touchscreen apps appear in All Apps but may need a USB/Bluetooth mouse or keyboard. Play Services, Play Integrity, licensed DRM, API/architecture and hardware requirements may make individual apps unavailable.
+- Detect attached USB flash drives and HDDs at boot and on hotplug; allow file browsing, SAF/MediaStore access and Kodi access. FAT32 read/write, exFAT read/write, NTFS read required (write conditional on a safe verified implementation); no automatic formatting.
+- External HDDs may need powered enclosures/hubs; test multi-partition drives, >4 GiB files, mount permissions, safe eject and reconnect without data loss. Preserve normal Android storage APIs and private application isolation.
+- Wi-Fi and Ethernet, original remote/IR/Bluetooth where supported, audio/HDMI, video decoding and Android Settings must work. Kodi can manage local video, network shares and subtitles, without sign-in.
+- Default Home app and separately installed stores/other apps can have different network permissions. Home must have no INTERNET permission, ads or analytics. No unsolicited privileged network activity is acceptable for a claimed clean release.
+- Optional updates are signed, verifiable, recoverable and never silently forced. No firmware flash before tested exact-device recovery and secure custom boot. Licensed premium streaming/DRM compatibility is a disclosed conditional feature, not a promise.
 
 ### Threat model and security boundaries
 
@@ -114,31 +117,44 @@ Where permitted, also capture read-only **dmesg**, **logcat**, **lspci**/**/sys/
 
 **Gate G0 — PASS only when:** exact device variant, current firmware, basic Wi-Fi failure mode, boot state, relevant hardware IDs and a plausible recovery mechanism have been recorded. Otherwise **blocked**.
 
-## 4. Stage 1 — Kodi-first minimal launcher (safe, usable first milestone)
+## 4. Stage 1 — Minimal general-purpose Android launcher (safe first milestone)
 
-Implement a new standalone HOME app **launcher/**, leaving the legacy **app/** untouched. Kotlin/Android SDK is suitable; keep dependencies minimal and source reviewable.
+Develop **launcher/** as an independent Kotlin Android HOME application without INTERNET permission; preserve existing media-player **app/** and PR #1. The launcher is a thin, accessible app switchboard — never a new store backend, Kodi skin or media player.
 
-### Launcher specification
+### Launcher behaviour
+- Home: 4–8 large user-configurable favourites; default **All Apps**, **Store**, **Files/USB**, **Settings**, **Network**. Show **Kodi** only when installed or pinned. Preserve user-selected favourites across restarts.
+- All Apps: discover and launch both Android TV/Leanback and normal smartphone LAUNCHER activities, showing the app icon and label. Respect current Android package visibility rules; handle unavailable or unlaunchable packages gracefully. Do not assume every app is navigable with a remote.
+- D-pad directional focus, OK, Back/Home, focus restoration, accessibility labels, keyboard and mouse operation. Include a safe path to Android system Settings, installer and network even if the launcher crashes.
+- No online recommendations, ad IDs, tracking SDKs, background update agents or network permissions. No root or silent install power. Prefer supported Android platform APIs.
+- App install/update/uninstall uses the normal permission controller, Android package installer and user confirmation. Do not globally enable unknown sources. Expose ordinary App Info/settings.
+- Kodi is installed from a verified official release if desired and can be launched like any other app. No auto-launch into Kodi by default. Official download: https://kodi.tv/download/android/
 
-- One TV-safe screen, configurable 4–8 large tiles; default **Kodi**, **Apps**, **Settings**, **USB/Files** (if installed), **Network**, and **Power** (only supported actions).
-- Reliable visible focus: D-pad UP/DOWN/LEFT/RIGHT, OK, Back/Home, focus restoration after returning from Kodi, keyboard fallback, accessibility labels and large-screen scaling.
-- Launch verified installed package **org.xbmc.kodi** using standard PackageManager launch intent. Handle Kodi not installed with a neutral offline instruction; do not bundle unofficial Kodi builds.
-- Standard Android Settings launch; no privileged access, root or assumptions about HOME permissions. Respect Android package visibility APIs.
-- No launcher INTERNET permission, advertising ID, analytics, telemetry or background services; no recommendations or sponsored content.
-- No dynamic online wallpapers, auto-updater, forced sign-in or silent install features. On AOSP build, optional configuration can be stored privately on-device with deterministic defaults.
-- Optional Kodi auto-launch at boot **only after** proven Home/Back/Settings recovery; prefer home launcher at power-on initially.
-- Do not overbuild: the launcher is a simple application switchboard, **not** a media database, Kodi skin, player or alternative Android framework.
+### App stores and Google compatibility
 
-### Kodi integration
+| Mechanism | Login | Purpose | Important limitation |
+|---|---|---|---|
+| [F-Droid](https://f-droid.org/) | No | Primary open-source app repository and updater | Limited catalogue; verify package signing, project updates and remote usability. |
+| [Aurora Store](https://auroraoss.com/aurora-store) | Anonymous mode typically works without a personal Google login | Downloads many Google Play-distributed free apps | Talks to Google servers; anonymous account availability, device identification, regional restrictions, paid apps and Play Services dependencies can limit functionality. Treat as an optional, independently permissioned app. |
+| [Open Shelf](https://github.com/wingedpanther/openshelf) | No account for supported public GitHub releases | Optional curated remote-friendly open-source Android TV app catalogue | Not a universal app store; verify trust and maintenance before bundling. |
+| Google Play Store / GMS | Google sign-in normally required for Play | Optional legitimately certified ecosystem | Not included in AOSP. Licensing/certification for our custom image is **unverified and blocked by default**; do not redistribute extracted proprietary APKs. |
+| Direct publisher APK / APK bundle | No | Install apps outside stores | Confirm package signature, source, split-package requirements, updates and user approval; never fetch from untrusted aggregators. |
 
-- Official package: **org.xbmc.kodi**; source and binaries from https://kodi.tv/download/android/ or another official Kodi distribution channel.
-- Kodi manages local media, video decoders, subtitles, artwork and network libraries. Configure USB permissions and local shares deliberately.
-- Preserve network-off operation for offline media. Kodi add-ons, third-party repos, web interface and remote-control listeners are **off unless explicitly enabled**. Do not bundle third-party repositories or credentials.
-- Verify Kodi behavior on the target Android build; Kodi can depend on device-specific MediaCodec/MediaDrm, audio passthrough and display refresh APIs. The project must report unsupported licensed features rather than bypass DRM.
+Keep Android PackageManager, PackageInstaller, PermissionController, user app management, downloads provider, TLS/certificate store, Android WebView where needed, native shared libraries/ABI support, and proper package signature enforcement. Removing these to save space undermines the general-app requirement. **microG** may be assessed separately for certain app APIs, but is neither certified GMS nor a guaranteed Play Integrity/DRM substitute; do not enable signature-spoofing or weakened security by default.
 
-### Launcher gates
+### USB, external drives and normal file access
 
-**G1:** debug and release app builds, lint/tests, D-pad focus tests, Kodi launch/return, Settings recoverability, Home default selection, reboot behavior, zero INTERNET permission, no unexpected launcher network activity. Repeat on emulator and actual box with current stock firmware (isolated). On failure, restore original HOME preference; do not disable stock HOME.
+- Preserve Android USB host support, kernel mass-storage/UAS support where supported, **vold**, StorageManagerService, MediaStore, **DocumentsUI**, Storage Access Framework and system file-picker UI. Apps receive only their authorised storage access.
+- Mount USB flash drives and HDDs in a standard discoverable way. Provide a simple trusted file manager for browse/copy/move/rename/delete where writable, plus disk space, file properties and **safely eject** action.
+- Test FAT32 **read/write**, exFAT **read/write**, NTFS **read** and separately NTFS **write** if a secure, maintainable driver exists. FAT32 cannot store individual files over 4 GiB. ext4 and encrypted external media are stretch goals, not promised.
+- Test multiple attached drives/partitions, mount after cold boot, hotplug, sleep/wake, hub/drive power issues, large 4K files, directory permissions, Unicode paths, and safe reconnection after power loss. Never format or overwrite an external drive without explicit separate approval and backup.
+- Test **Kodi and a normal file manager** independently reading each mounted supported filesystem; compare USB access through SAF/MediaStore with app-specific permissions on target Android. Test read/write with removable sample data, never the owner's live media first.
+- SMB/NFS are optional app-provided features and do not replace physical USB/HDD support.
+
+### Stage 1 validation / acceptance
+
+**G1:** app builds/test/lint; D-pad focus and All Apps; HOME/Back and recovery; optional Kodi opens/returns; settings; F-Droid installs a signed sample app without login; Aurora anonymous mode is attempted and any limitation documented; APK install/update/uninstall by user confirmation; ordinary non-TV APK appears and can be operated via optional pointer where necessary; no HOME INTERNET permission or unexpected traffic. Test emulator then real box. **Do not disable the OEM launcher until fallback is validated.**
+
+**G1-storage:** USB mounts/hotplug, file manager, FAT32/exFAT/NTFS matrix, >4 GiB file, file permission prompts and eject are demonstrated on the actual hardware. This gate is distinct from UI testing and can be blocked by faulty stock firmware.
 
 ## 5. Stage 2 — Audited stock Android and privacy controls (temporary bridge)
 
@@ -198,13 +214,13 @@ Collect:
 
 ### Candidate platforms
 
-**Preferred if G4 passes: Minimal AOSP** matching supported device kernel/vendor architecture. Device config, HALs, SELinux, partitions, signed boot and OTA must be validated. Select minimum services, Android settings/permissions, media components, and install official Kodi through a reviewable user-initiated route. Avoid making Google's licensed Play or DRM features assumed available.
+**Preferred if G4 passes: Minimal AOSP-based general-purpose Android.** Build the normal app runtime, graphics/media, compatible Android package installer, PermissionController, file picker/DocumentsUI, vold and storage/filesystem drivers, network, Bluetooth, trusted stores and settings. Remove OEM apps/telemetry/services without sacrificing normal app compatibility. AOSP has no licensed Google Play Store; F-Droid and assessed Aurora Store are the account-free route.
 
-**Research alternative: GSI** if current bootloader/partition/vendor compatibility permits it. A GSI is not a self-contained generic TV firmware and cannot fix an incompatible vendor/kernel Wi-Fi path by itself.
+**Research alternative: GSI** if bootloader/partition/vendor compatibility permits it. A GSI does not replace broken Wi-Fi kernel/vendor drivers or guarantee USB, media codecs or Play services. This is a feasibility experiment, not proof of a usable/secure daily OS.
 
-**Research alternative: CoreELEC / Kodi-focused Linux**, only if Android is not essential and an authenticated, recoverable boot path can be established. This could be simpler for a Kodi-only appliance but differs from the stated Android goal; this family has unresolved device-specific boot reports and should **not** be flashed based on model similarity.
+**CoreELEC/Kodi-focused Linux is not a suitable target** because it cannot satisfy the user's requirement for common Android apps and stores. Its device bring-up work may still be useful as hardware reference; do not flash a community image based solely on a similar model name.
 
-**Fallback:** original Android + isolated network + our launcher + official Kodi, while disclosing that firmware trust is unresolved. If evidence of privileged malicious software remains and no clean firmware is possible, replace hardware.
+**Fallback:** isolated stock Android + our launcher + vetted F-Droid/Aurora installation and normal USB file handling, while explicitly noting the unresolved privileged-firmware trust. If the OEM firmware is compromised and cannot be made trustworthy, replacement hardware may be safer than a cosmetically clean installation.
 
 ## 8. Stage 5 — SimpleOS implementation, conditional after G4
 
@@ -213,17 +229,17 @@ Collect:
 - Pin an AOSP release with a sustainable patch strategy, host toolchain, manifests, kernel source and relevant device/vendor trees.
 - Separate auditable open-source code from proprietary vendor inputs. Create software bill of materials (SPDX/CycloneDX), hashes and license notices; no third-party binary redistributions without permission.
 - Establish development signing keys separate from offline production signing keys. No test keys in release; no secrets in Git/CI logs.
-- Use minimal launchable set: Android framework/media/graphics/storage/network/Bluetooth/system settings, signed updater if needed, Kodi installer/known package, simple HOME launcher.
+- Use the minimum **complete** compatible Android app runtime: PackageManager/PackageInstaller, PermissionController, DocumentsUI/SAF, MediaStore, USB/vold/filesystem support, network, Bluetooth, graphics/media, system settings, signed updater, ad-free HOME launcher and optional account-free stores. Kodi remains an ordinary optional app.
 - Do not include unnecessary Google packages, OEM app stores, telemetry agents, ad frameworks, browser, voice assistant, root daemon, or general-purpose remote management.
 - Protect partitions with AVB and dm-verity where supported, SELinux enforcing, restrictive service privileges, closed debug interfaces and appropriately configured firewall/network access. Preserve a readable, device-local update/recovery UI.
 - Avoid permanent unsupported hacks in privileged services and never ship permissive SELinux policy as a 'temporary production fix'.
 
 ### Device bring-up order
 
-1. On emulator/dev target: boot AOSP, signed release build test, launcher + Kodi workflow.
-2. On **reversible target boot only**: framebuffer/display, D-pad/IR/BT, Ethernet, basic USB and Settings.
+1. On emulator/dev target: boot AOSP, signed release build test, installer, app drawer, no-login store and optional Kodi workflows.
+2. On **reversible target boot only**: framebuffer/display, D-pad/IR/BT, Ethernet, USB mounts and file picker, apps, installer and Settings.
 3. Wi-Fi driver/HAL, suspend/resume, persistent network configuration.
-4. MediaCodec hardware acceleration, display modes, audio passthrough, file/network shares and Kodi playback.
+4. General Android app compatibility, store package updates, FAT32/exFAT/NTFS USB access, MediaCodec acceleration, display modes, audio passthrough, Kodi media playback and file/network shares.
 5. Verified boot state, signed OTA, rollback, security patch maintenance and network monitoring.
 6. Only after all gates and documented recovery: pilot persistent installation, with explicit owner approval for the first flash.
 
@@ -243,17 +259,19 @@ Collect:
 |---|---|---|
 | R0 — repository safe | Baseline inspected, unrelated PR preserved, plan isolated | **Passed for inspection** |
 | G0 — exact device inventory | Build/kernel/partitions/boot state, Wi-Fi ID, recovery candidate | **Unverified** |
-| G1 — launcher | Kotlin build, D-pad navigation, launches official Kodi, returns Home, Settings fallback | **Unverified** |
+| G1 — launcher/apps | Home and All Apps work; normal Android installer/settings; optional Kodi; vetted no-login app store | **Unverified** |
 | G2 — stock audit | No unwanted ads with launcher, reversible package changes, measured network | **Unverified** |
 | G3 — Wi-Fi | Reliable radio and network across reboot/resume, known driver/HAL root cause | **Unverified** |
 | G4 — firmware feasibility | Authenticated third-party boot + reliable recovery without worsening security | **Unverified / hard stop for flashing** |
-| G5 — AOSP functional | Display, remote, Ethernet, USB, Wi-Fi, Kodi playback/media modes | **Unverified** |
+| G5 — AOSP functional | Display, remote, Ethernet, Wi-Fi, app installs/stores, USB/HDD mounting/filesystems, Kodi/media modes | **Unverified** |
 | G6 — security | AVB/SELinux, reviewed blobs, bounded network traffic, patch/update/rollback | **Unverified** |
 | G7 — release | Recovery-tested, release-signed, rollback documented, owner hardware acceptance | **Unverified** |
 
 **Minimum functional test cases**
 - Power cycle ×5; unplug/replug HDMI; return from Kodi; keyboard and remote; Bluetooth pairing; Wi-Fi and Ethernet fallback; WPA2/WPA3 as supported; DHCP, DNS, reconnect, suspend/resume.
-- Kodi: USB FAT32/exFAT/NTFS if OS supports, SMB/NFS if explicitly configured, H.264/H.265/AV1 sample clips, 1080p/4K, subtitles, multiple audio tracks, audio passthrough and frame rate/hardware acceleration. Report any platform-specific unsupported format.
+- App compatibility: F-Droid install and update without login; Aurora anonymous availability and transparent Google network traffic; user-approved APK install/uninstall; app drawer launches TV and conventional phone apps; mouse/keyboard fallback; no guarantee for GMS/Play Integrity/DRM-dependent apps.
+- USB/HDD: FAT32/exFAT read/write, NTFS read and conditional write, multi-partition, large files, power-limited HDD/hub, hotplug, safe eject, Unicode names, cold boot/sleep, Android SAF/file-picker app permissions; do not write to the owner's original media during early tests.
+- Kodi (optional): mounted USB, SMB/NFS if explicitly configured, H.264/H.265/AV1 sample clips, 1080p/4K, subtitles, multiple audio tracks, audio passthrough and frame rate/hardware acceleration. Report unsupported features.
 - TV: CEC control, IR keys, focus, TV-safe margins, display changes, power loss/update failure.
 - Security: permissions, app/process/service inventory, idle network capture with DNS and full gateway flow log, AVB state, verified release keys, enforced SELinux, unknown host investigation, vulnerability scan of build packages.
 - Repeat narrower tests after each change, broaden before release. Tag any unrun test **Unverified**, never Passed.
@@ -271,7 +289,8 @@ Collect:
 | Kodi third-party plug-ins | Supply-chain compromise | Official Kodi distribution; explicit add-on policy |
 | Unmaintainable AOSP fork | Missing future security fixes | Patch ownership and cadence required for release |
 | Broad package removal | Boot loop / remote loses input / no settings | Reversible one-package audit and restoration tests |
-| License/DRM rights | Unsupported commercial streaming or redistribution | Keep licensed DRM outside MVP; obey binary redistribution terms |
+| Play/GMS/DRM rights | No entitlement to bundle Google Play or guarantee certified apps | Default to account-free alternatives; license checks before any proprietary GMS inclusion |
+| USB/HDD filesystem and power | Drives won't mount, data corruption or damage | Read-only trial, powered HDD where necessary, filesystem matrix, safe-eject tests; no formatting |
 
 **No-go criteria:** no tested recovery; incompatible boot chain; unavoidable unknown privileged installer in proposed build; SELinux requires permanent permissive mode; release AVB impossible without an unacceptable security downgrade; Wi-Fi radio fails without safe remedy; no realistic maintenance ownership.
 
@@ -282,7 +301,7 @@ Collect:
 2. Gather G0 read-only ADB logs and board details from device on an isolated test network; sanitise artifacts. Record verified fact vs inference.
 3. Inspect vendor/measured network traffic. Compare November OTA and any newly released official patch. Do not automatically update the box.
 4. Confirm whether user-trusted boot + recovery is realistic; document blocking evidence early.
-5. Create smallest independent launcher skeleton with Kodi/Settings buttons and D-pad tests; keep existing media player unchanged.
+5. Create smallest independent launcher with All Apps/Store/Files/Settings plus optional Kodi; test normal installer, no-login store and D-pad; keep existing media player unchanged.
 6. Run focused tests and existing CI command, review the exact diff, report Passed/Failed/Blocked/Unverified.
 7. Add actual results to docs/hardware/ (no serials/MACs/firmware dumps) and update relevant roadmap only when work happens. Open narrow PR(s) for code, no automatic merging/deployment.
 
@@ -290,7 +309,7 @@ Collect:
 1. Freeze baseline artifacts and reproducible restore; document explicit rollback.
 2. Select AOSP baseline and vendor support approach; confirm licensing, boot signatures and build pipeline.
 3. Bring up reversible nonpersistent boot; verify basic display, input, Ethernet, Wi-Fi.
-4. Validate Kodi media stack against stock; implement hardening and update system.
+4. Validate general app installation, alternative stores, USB/HDD storage and optional Kodi media stack against stock; implement hardening and update system.
 5. Complete security/functional testing and review; first persistent flash requires a separately approved hardware procedure.
 
 ### User participation for hardware checks
@@ -307,6 +326,13 @@ Official and primary sources:
 - MECOOL KM2 Plus Deluxe specifications: https://www.mecool.com/products/mecool-km2-plus-deluxe
 - Android Open Source Project, Verified Boot: https://source.android.com/docs/security/features/verifiedboot
 - Official Kodi Android download and installation: https://kodi.tv/download/android/ ; https://kodi.wiki/view/HOW-TO:Install_Kodi_for_Android
+- AOSP overview and Google Mobile Services eligibility/licensing: https://source.android.com/docs/setup/about
+- AOSP external USB storage: https://source.android.com/docs/core/storage ; https://source.android.com/docs/core/storage/config
+- Android file manager/storage permissions: https://developer.android.com/training/data-storage/manage-all-files
+- Android TV input/hardware compatibility: https://developer.android.com/training/tv/get-started/hardware
+- F-Droid: https://f-droid.org/
+- Aurora Store and anonymous mode: https://gitlab.com/AuroraOSS/AuroraStore ; https://auroraoss.gitbook.io/wiki/troubleshooting-and-faqs/faqs/aurora-store
+- Open Shelf TV app-store candidate: https://github.com/wingedpanther/openshelf
 
 Secondary leads, **not proof for this unit**:
 - KM2 Plus Deluxe hardware teardown (Eardatec module; verify module ID): https://www.ixbt.com/live/tv/mecool-km2-plus-delux-tv-boks-na-amlogic-s905x-j-s-wifi6-podderzhkoy-dolby-atmos-dolby-vision10-i-hdr10.html
@@ -322,7 +348,7 @@ Secondary leads, **not proof for this unit**:
 
 ## 13. Next decision
 
-**Proceed now:** separate Kodi launcher, repository architecture and read-only firmware investigation.  
+**Proceed now:** general-purpose Android launcher/app drawer, no-login store and USB/HDD validation, repository architecture and read-only firmware investigation.  
 **Deferred:** custom firmware writes, bootloader changes, root or destructive debloat until device inventory, recovery and secure boot feasibility gates are passed.
 
 The **platform goal is conditional**, not a guarantee that this particular locked device can safely run custom firmware. Prefer an evidence-backed secure outcome over a dramatic but irreversible flash.
