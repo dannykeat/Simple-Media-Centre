@@ -63,6 +63,6 @@ See [ROADMAP.md](ROADMAP.md).
 
 ## Secure Android TV direction (planned)
 
-The next device-platform project targets the MECOOL KM2 Plus Deluxe: an ad-free, Kodi-first TV launcher, Wi-Fi recovery research, and a conditional, security-hardened Android firmware. **Kodi**, not this MVP's media-player implementation, will handle playback. Existing app functionality remains unchanged while feasibility is investigated.
+The next device-platform project targets the MECOOL KM2 Plus Deluxe: a stripped-down **general-purpose Android TV installation** with an ad-free launcher, ordinary Android apps, account-free app stores (F-Droid and evaluated Aurora Store), USB/HDD file access, Wi-Fi repair research and conditional security-hardened firmware. **Kodi is an optional media application**, not the entire OS. Google Play/GMS licensing is not assumed available in an independent AOSP build. Existing app functionality remains unchanged while feasibility is investigated.
 
 See [Secure Android TV platform plan](docs/plans/secure-android-tv-km2-plus-deluxe.md). No firmware flashing is approved without device-specific recovery and boot-security verification.
