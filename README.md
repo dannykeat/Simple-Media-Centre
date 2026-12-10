@@ -60,3 +60,9 @@ gradle test lint assembleDebug
 ## Roadmap
 
 See [ROADMAP.md](ROADMAP.md).
+
+## Secure Android TV direction (planned)
+
+The next device-platform project targets the MECOOL KM2 Plus Deluxe: an ad-free, Kodi-first TV launcher, Wi-Fi recovery research, and a conditional, security-hardened Android firmware. **Kodi**, not this MVP's media-player implementation, will handle playback. Existing app functionality remains unchanged while feasibility is investigated.
+
+See [Secure Android TV platform plan](docs/plans/secure-android-tv-km2-plus-deluxe.md). No firmware flashing is approved without device-specific recovery and boot-security verification.
