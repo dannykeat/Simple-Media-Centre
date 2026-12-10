@@ -1,6 +1,6 @@
 # Secure Android TV platform — KM2 Plus Deluxe
 
-**Status:** Requirements clarified; implementation NOT started  
+**Status:** Research plan refreshed; legacy media player removed on this PR branch; launcher and custom firmware NOT yet implemented  
 **Last research review:** 10 December 2026 (XCPE remediation / OTA / Wi-Fi evidence rechecked)  
 **Device:** MECOOL KM2 Plus **Deluxe** (not ordinary KM2 Plus)  
 **Application:** General-purpose minimal Android TV installation; ordinary apps, app stores and USB/HDD access. Kodi is an optional media application, not the OS.  
@@ -11,7 +11,7 @@
 
 Build an independent, open-source, ad-free **general-purpose Android TV installation**, with a normal app runtime, standard app installer, simple launcher/app drawer, app stores usable without mandatory sign-in, and access to attached USB/HDD drives. Kodi is one supported app, not the only app or a mandatory launcher destination. In parallel, perform read-only hardware, firmware, malware and Wi-Fi research. A minimalist AOSP-derived firmware is the desired outcome, **conditional** on verified bootloader access, driver support, recovery and security properties. A visually clean launcher is **not** evidence that vendor malware has been removed.
 
-Do **not** spend time expanding the existing Kotlin media library, TMDB integration or Media3 player for this project. Kodi handles media-centre functionality when installed. The OS must also support other ordinary Android applications, file managers, browsers, utilities and TV apps. Keep the existing app and draft PR #1 untouched until a separate decision about archival or repurposing.
+Do **not** spend time expanding the existing Kotlin media library, TMDB integration or Media3 player for this project. Kodi handles media-centre functionality when installed. The OS must also support other ordinary Android applications, file managers, browsers, utilities and TV apps. On this new-platform branch, retire the old media-player app and its obsolete CI/build setup. Historical versions remain recoverable through Git history and unrelated draft PR #1, which is not rewritten, merged or deleted.
 
 **Why two tracks?** A launcher offers a usable ad-free experience without risking the device. True control of background telemetry, privileged components, boot-time persistence and firmware security requires replacing or independently validating the operating system.
 
@@ -69,6 +69,16 @@ The project is driven by a **documented firmware-level compromise**, but the exa
 
 **Wi-Fi causality:** the emergency firmware is a plausible common cause because of tight timing and reports on Deluxe units; there is **no substantiated evidence of malware intentionally disabling the radio**. Earlier reports claimed Linux kernel versions **5.15.153 → 5.15.196** after updating; treat these as **unverified third-party observations** until measured on a matching target/image. Candidate failures: wrong `vendor_dlkm` module or ABI, device-tree/regulator/PCIe init, radio calibration/firmware loading, Android Wi-Fi HAL/interface mismatch, SELinux rules, or framework network configuration. Validate each hypothesis rather than assuming a broken driver.
 
+### Second-pass research and prioritisation (10 Dec 2026)
+
+**New specific lead:** MECOOL's official support page has a separate **KM2 PLUS DELUXE** firmware download link. This is a useful exact-model source but the linked file's version, build fingerprint, cryptographic provenance and security status were **not independently inspected** here. Record checksum and metadata offline before relying on it; the ordinary KM2 Plus `YYC/HP4414` OTAChecker entry is **not a Deluxe flash candidate**. Official index: https://www.mecool.com/pages/android-tv-box-download .
+
+**Current repair status:** A recheck of official notices and dated reports through **10 Dec 2026** did **not** identify a confirmed new **Deluxe-specific** Wi-Fi repair build. MECOOL's November statement acknowledged that some Deluxe units lose Wi-Fi after the update; Dec 7 community comments still described a pending fix. A support statement is neither a shipped OTA nor evidence of a tested repair. Never use a cached forum build as a trusted recovery image. See https://chinagadgetsreviews.com/mecool-firmware-update-announcement.html and https://www.reddit.com/r/AndroidTV/comments/1y189j4/mecool_firmware_update_announcement/ .
+
+**App certification is a separate failure mode:** dated user reports also allege Play Protect uncertified warnings following the same update. This must be tested on the user's exact device alongside Wi-Fi and Ethernet. It would affect the feasibility of common commercial apps **even if network connectivity is repaired**. Forum evidence only: https://support.google.com/android/thread/478486507/mecool-km2-plus-deluxe-cihaz%C4%B1n-sertifikas%C4%B1n%C4%B1-kaybetmesi-hakk%C4%B1nda .
+
+**Critical path reordered:** (1) evidence preservation, exact-device fingerprint and recovery; (2) isolated launcher/store/USB experiment independent of firmware; (3) official Wi-Fi fix audit; (4) ROM feasibility decision; (5) only then AOSP engineering. This reduces the risk of spending months on unflashable proprietary hardware. A custom launcher eliminates home-screen ads but **does not neutralise privileged OEM malware**.
+
 ### Immediate household-network security policy
 
 - Treat the box as **potentially exposed**; keep it off the trusted home LAN. For read-only investigations, use isolated Ethernet with outbound firewall restrictions, no east-west access to household devices, logging and preferably a sacrificial/test router. Do not sign into personal Google accounts or store unrelated credentials.
@@ -83,23 +93,21 @@ The project is driven by a **documented firmware-level compromise**, but the exa
 
 Repository: https://github.com/dannykeat/Simple-Media-Centre
 
-- **main**: ad9ba25d0e902328cb2c63b8363df34589a94574 at inspection.
-- **feature/library-usability-playback** and draft **PR #1** exist; they are unrelated, preserve them.
-- Existing **app/** is Kotlin, version 0.3.0, package **org.simplemediacentre**, Android SDK 23 minimum, target/compile 37. It currently provides local video scanning, MediaStore/SAF integration, optional TMDB metadata, and Media3 playback. **This code is not our new playback target.**
-- Existing AndroidManifest declares INTERNET and LEANBACK_LAUNCHER; it is not a HOME launcher. Do not turn the full player app into a no-network launcher: its optional TMDB functionality legitimately uses networking.
-- Existing CI runs **gradle test lint assembleDebug** on JDK 17, Gradle 9.6 and Android API 37; no repository Gradle wrapper at inspection.
-- Existing **README.md** and **ROADMAP.md** describe the legacy media-app MVP. Do not overwrite them without a separately scoped migration. This document is the authoritative proposed secure-platform plan.
-- There was no AGENTS.md or device-firmware code in the inspected tree.
-- Keep firmware source/config in a future separate **firmware/** or **device/** subtree **only after** the first feasibility gate and licensing review. Store large dumps, secrets and proprietary vendor images outside Git.
+- **main at inspection:** `ad9ba25d0e902328cb2c63b8363df34589a94574`, still containing the abandoned media player. It is **not modified** by this draft PR.
+- **Active migration branch:** `plan/secure-android-tv-km2-deluxe`, draft **PR #2**. This branch retires the previous `app/` Kotlin player (video scanning, TMDB, Media3), its old parser test, Android-only root Gradle files, obsolete CI and old product roadmap. These features have **no dependency** needed by the planned launcher or Kodi.
+- **Unrelated legacy branch/PR #1:** `feature/library-usability-playback`; deliberately preserved for historical access, not to merge into SimpleOS. Git history retains the removed source; no destructive history rewrite.
+- **New branch is documentation-first:** firmware source, launcher APK, hardware evidence and builds are **not yet present**. In particular, do not represent a removed media-player CI job as a passing Android test.
+- **No `AGENTS.md` or device-specific AOSP source** was found at inspection. Future sessions must recheck branch instructions and active work first.
 
-**Recommended new code structure, if implementation proceeds:**
-- **launcher/** — independent Android application, no INTERNET permission, package name separate from the existing app.
-- **docs/plans/secure-android-tv-km2-plus-deluxe.md** — this source-of-truth plan.
-- **docs/hardware/** — sanitized inventory, board/kernel/partition identification and known-good recovery instructions, added only after observations.
-- **device/** — only when AOSP feasibility is proven; build manifests, device tree and source-controlled kernel configs.
-- **scripts/** — small, non-destructive inventory/build automation, with explicit read-only defaults and documented prerequisites.
+**When implementation begins, use this minimal layout:**
 
-Do not add new media player abstractions, TMDB code, Kodi forks, services or broad dependency frameworks without evidence that they solve a real requirement.
+- `launcher/` — independent Kotlin HOME/Leanback app without INTERNET permission; **new application ID**, not an in-place upgrade of the old media-library app. Do not migrate or silently overwrite old media-app preferences.
+- `docs/plans/secure-android-tv-km2-plus-deluxe.md` — one canonical platform plan.
+- `docs/hardware/` — redacted, observed target inventory and recovery evidence, only when captured.
+- `device/` or `firmware/` — AOSP device sources **only after verified boot/recovery feasibility**, with vendor blobs handled outside Git.
+- `scripts/` — minimal read-only diagnostic helpers if needed.
+
+Set up new tests and CI **with the first actual launcher source**, not before it exists. Avoid speculative dependencies, Kodi forks, duplicate media scanners, TMDB implementations and generic privileged services.
 
 ## 3. Hardware and firmware evidence gathering — Stage 0 (mandatory)
 
@@ -156,7 +164,7 @@ Where permitted, also capture read-only **dmesg**, **logcat**, **lspci**/**/sys/
 
 ## 4. Stage 1 — Minimal general-purpose Android launcher (safe first milestone)
 
-Develop **launcher/** as an independent Kotlin Android HOME application without INTERNET permission; preserve existing media-player **app/** and PR #1. The launcher is a thin, accessible app switchboard — never a new store backend, Kodi skin or media player.
+Develop **launcher/** as an independent Kotlin Android HOME application without INTERNET permission; the obsolete media-player source is removed from this branch, while unrelated PR #1 and Git history are preserved. The launcher is a thin, accessible app switchboard — never a new store backend, Kodi skin or media player.
 
 ### Launcher behaviour
 - Home: 4–8 large user-configurable favourites; default **All Apps**, **Store**, **Files/USB**, **Settings**, **Network**. Show **Kodi** only when installed or pinned. Preserve user-selected favourites across restarts.
@@ -165,6 +173,17 @@ Develop **launcher/** as an independent Kotlin Android HOME application without 
 - No online recommendations, ad IDs, tracking SDKs, background update agents or network permissions. No root or silent install power. Prefer supported Android platform APIs.
 - App install/update/uninstall uses the normal permission controller, Android package installer and user confirmation. Do not globally enable unknown sources. Expose ordinary App Info/settings.
 - Kodi is installed from a verified official release if desired and can be launched like any other app. No auto-launch into Kodi by default. Official download: https://kodi.tv/download/android/
+
+### Additional platform/API constraints confirmed 10 Dec 2026
+
+- The new launcher needs a real `ACTION_MAIN` + `CATEGORY_HOME` activity and TV-compatible entry point; a `LEANBACK_LAUNCHER` entry **alone is not HOME**. Verify assignment using Android's supported default-Home/role flow on the actual box, and retain a route back to the OEM launcher until recovery is tested. Some vendor TV builds may restrict changing Home.
+- Android 11+ package visibility filters app listings. Use `LauncherApps` / launcher intents and a narrowly declared `<queries>` policy where possible; do not add unrestricted `QUERY_ALL_PACKAGES` reflexively. Verify that ordinary phone apps *and* TV apps appear and can launch.
+- F-Droid is genuinely account-free, but its regular UI may require pointer navigation on TV. Assess current TV-friendly F-Droid clients or store frontends without inheriting unmaintained installers. Aurora Store's own upstream documents anonymous-session feature limits and TV support; anonymous access can fail or change. The project cannot guarantee all Google Play titles without GMS, Google certification and sometimes Play Integrity/DRM.
+- Android 11+ Storage Access Framework forbids selecting certain storage **roots**, including the root of volumes classified reliable and Downloads. The platform must still mount removable drives via `vold`; Kodi and a vetted file manager need distinct real-device access tests. Do not solve this by giving the Home launcher broad file-system permissions.
+- Some community reports after the November firmware update describe **Play Protect uncertified** status as well as broken Wi-Fi. This is **not verified for this unit**. Add `Play Store > Settings > About > Play Protect certification` to the read-only hardware evidence checklist when Play is present; certification and whether DRM apps work must be observed, not assumed.
+- **Firmware-first stop rule:** OEM recovery and user-signed AVB are device-dependent. AOSP documents *optional* user-settable root of trust, not a universal unlock method. If verified owner-controlled boot/recovery cannot be demonstrated, do not weaken secure boot or spend indefinitely on a ROM that cannot be safely used. A supported replacement device remains an explicit end state.
+
+Primary references: https://developer.android.com/reference/android/content/pm/LauncherApps ; https://developer.android.com/training/package-visibility/declaring ; https://developer.android.com/training/data-storage/shared/documents-files ; https://source.android.com/docs/security/features/verifiedboot/device-state ; https://gitlab.com/AuroraOSS/AuroraStore .
 
 ### App stores and Google compatibility
 
@@ -189,7 +208,7 @@ Keep Android PackageManager, PackageInstaller, PermissionController, user app ma
 
 ### Stage 1 validation / acceptance
 
-**G1:** app builds/test/lint; D-pad focus and All Apps; HOME/Back and recovery; optional Kodi opens/returns; settings; F-Droid installs a signed sample app without login; Aurora anonymous mode is attempted and any limitation documented; APK install/update/uninstall by user confirmation; ordinary non-TV APK appears and can be operated via optional pointer where necessary; no HOME INTERNET permission or unexpected traffic. Test emulator then real box. **Do not disable the OEM launcher until fallback is validated.**
+**G1:** new `launcher/` app builds/test/lint; D-pad focus and All Apps; HOME/Back and recovery; optional Kodi opens/returns; settings; F-Droid installs a signed sample app without login; Aurora anonymous mode is attempted and any limitation documented; APK install/update/uninstall by user confirmation; ordinary non-TV APK appears and can be operated via optional pointer where necessary; no HOME INTERNET permission or unexpected traffic. Test emulator then real box. **Do not disable the OEM launcher until fallback is validated.**
 
 **G1-storage:** USB mounts/hotplug, file manager, FAT32/exFAT/NTFS matrix, >4 GiB file, file permission prompts and eject are demonstrated on the actual hardware. This gate is distinct from UI testing and can be blocked by faulty stock firmware.
 
@@ -360,14 +379,14 @@ Document what would falsify the security claim: formerly removed package reappea
 ## 11. Execution checklist for Codex / local hardware session
 
 **Session A — no firmware writes**
-1. Fetch latest main and inspect local worktree status, AGENTS.md if subsequently introduced, current docs/tests and open PR #1; preserve all unrelated edits.
+1. Start from the current SimpleOS work branch/PR #2, inspect status, AGENTS.md if subsequently introduced, current docs/tests and open PRs; preserve all unrelated edits. Do not begin by restoring the retired player from main.
 2. Gather G0 read-only ADB logs and board details from device on an isolated test network; sanitise artifacts. Record verified fact vs inference.
 3. Acquire **offline** the exact-device, version-matched signed OTA as allowed and hash/inspect it; log publicly visible metadata separately from private firmware dumps. Compare November remediation and any newly released corrected build, including `oem/system/vendor_dlkm` and signing changes. Do not automatically update the box or assume ordinary KM2 Plus image is Deluxe-compatible.
 4. Inspect the package-level XCPE installer chain, privileged APKs, signer certificates, exported services and measured IPv4/IPv6 traffic on the isolated network. Record clear **observed vs inferred** conclusions and residual risks.
 5. Diagnose Wi-Fi with the regression matrix and record whether **driver, firmware, HAL or network** is actually failing. Separate the security-removal OTA from Wi-Fi correction builds.
 6. Confirm whether user-trusted boot + recovery is realistic; document blocking evidence early.
-7. Create smallest independent launcher with All Apps/Store/Files/Settings plus optional Kodi; test normal installer, no-login store and D-pad; keep existing media player unchanged.
-8. Run focused tests and existing CI command, review the exact diff, report Passed/Failed/Blocked/Unverified.
+7. Create the smallest independent `launcher/` project (new application ID) with All Apps/Store/Files/Settings plus optional Kodi; test normal installer, no-login store and D-pad. Do **not** restore any legacy media-player modules.
+8. Add and execute focused launcher tests and its **new** CI build/lint only after code exists; review the exact diff and report Passed/Failed/Blocked/Unverified. The retired media-player CI is not a valid test for SimpleOS.
 9. Add only **redacted** actual results to docs/hardware/ (no serials/MACs/firmware dumps) and update relevant roadmap only when work happens. Open narrow PR(s) for code, no automatic merging/deployment.
 
 **Session B — only if G4 feasibility and recovery proven**
@@ -389,7 +408,7 @@ Official and primary sources:
 - **Independent image-level investigation of ordinary KM2 Plus (NOT Deluxe)**, XCPE paths, `C1.3.5` cleanup, persistent platform signer and remaining exposed components: https://github.com/javier3822007/xcpe-mecool-km2plus
 - **OTA metadata lead** for `YYC` / `HP4414-MECOOL` `C1.3.5_20261111` (full A/B OTA, `wipe=true`, relevant partition list; labeled ordinary KM2 Plus): https://otachecker.com/ota/3011
 - **Nology/MyBroadband distributor statement (6 Dec 2026)**, forced security remediation and their assurance (applies to tested models; do not transfer to Deluxe): https://mybroadband.co.za/news/security/681545-google-and-supplier-fixing-compromised-android-tv-boxes-that-are-popular-in-south-africa.html
-- MECOOL official firmware download page: https://www.mecool.com/pages/android-tv-box-download
+- MECOOL official firmware download page, including a separate **Deluxe** download entry (link presence does not validate image): https://www.mecool.com/pages/android-tv-box-download
 - MECOOL KM2 Plus Deluxe Android 14 announcement (previous build C1.2.7_20250822): https://www.mecool.com/blogs/news/mecool-km2-plus-deluxe-android-14-update
 - MECOOL KM2 Plus Deluxe specifications: https://www.mecool.com/products/mecool-km2-plus-deluxe
 - Android Open Source Project, Verified Boot: https://source.android.com/docs/security/features/verifiedboot
@@ -398,6 +417,9 @@ Official and primary sources:
 - AOSP external USB storage: https://source.android.com/docs/core/storage ; https://source.android.com/docs/core/storage/config
 - Android file manager/storage permissions: https://developer.android.com/training/data-storage/manage-all-files
 - Android TV input/hardware compatibility: https://developer.android.com/training/tv/get-started/hardware
+- Android LauncherApps/package-visibility rules: https://developer.android.com/reference/android/content/pm/LauncherApps ; https://developer.android.com/training/package-visibility/declaring
+- Android 11+ SAF root restrictions: https://developer.android.com/training/data-storage/shared/documents-files
+- User-settable AVB keys are optional, hardware-specific: https://source.android.com/docs/security/features/verifiedboot/device-state
 - F-Droid: https://f-droid.org/
 - Aurora Store and anonymous mode: https://gitlab.com/AuroraOSS/AuroraStore ; https://auroraoss.gitbook.io/wiki/troubleshooting-and-faqs/faqs/aurora-store
 - Open Shelf TV app-store candidate: https://github.com/wingedpanther/openshelf
@@ -418,7 +440,7 @@ Secondary leads, **not proof for this unit**:
 
 ## 13. Next decision
 
-**Proceed now:** general-purpose Android launcher/app drawer, no-login store and USB/HDD validation, repository architecture and read-only firmware investigation.  
+**Proceed now:** this branch retires legacy player code/CI; next, create a separate general-purpose Android launcher/app drawer, validate account-free stores and USB/HDD, and conduct **read-only** device/firmware investigation.  
 **Deferred:** custom firmware writes, bootloader changes, root or destructive debloat until device inventory, recovery and secure boot feasibility gates are passed.
 
 The **platform goal is conditional**, not a guarantee that this particular locked device can safely run custom firmware. Prefer an evidence-backed secure outcome over a dramatic but irreversible flash.

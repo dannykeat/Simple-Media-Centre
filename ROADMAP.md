@@ -1,51 +1,29 @@
-# Roadmap
+# SimpleOS roadmap
 
-## M0 — local library and playback
+Single source of implementation detail, safety gates and research evidence: [Secure Android TV plan](docs/plans/secure-android-tv-km2-plus-deluxe.md).
 
-- [x] Android application skeleton
-- [x] select SAF media folders
-- [x] persist folder grants
-- [x] Android TV MediaStore fallback when no system folder picker exists
-- [x] recursively scan supported video files
-- [x] basic movie/TV filename parsing
-- [x] library list
-- [x] Media3 playback
-- [x] resume position
-- [x] parser unit tests
-- [x] validate command-line build on JDK 17 / Gradle 9.6 / API 37.0
-- [ ] validate on a real Android/Android TV device
+## Completed repository work
 
-## M1 — metadata
+- [x] Inspect legacy code, current branches and open PRs.
+- [x] Establish canonical secure Android TV plan and review XCPE / firmware evidence.
+- [x] Retire old Kotlin custom player, TMDB, library-scanner sources/tests and obsolete player CI/build on the new-platform branch. Git history and unrelated PR #1 preserved.
+- [x] Align README and roadmap with the **new** product; no replacement player.
 
-- [x] introduce metadata-provider interface
-- [x] TMDB token configuration without committing API credentials
-- [x] movie search/matching
-- [x] TV series search/matching
-- [x] cache matched IDs, summaries and artwork paths
-- [x] retain usable local records when metadata lookup fails
-- [x] load poster artwork with memory/disk caching
-- [x] fetch episode-specific metadata after series matching
-- [x] manual "fix match" flow
-- [ ] add approved TMDB logo to About/Credits before public release
+## Next — non-destructive
 
-## M2 — media-centre UX
+- [ ] **G0:** read-only exact-unit build fingerprint, board revision, Wi-Fi identifier, bootloader/AVB state and redacted evidence. Do not publish device serials, MAC addresses, credentials or private images.
+- [ ] **G0a:** verify exact-Deluxe OEM OTA/recovery provenance, XCPE component removal and signing trust; record actual security patch.
+- [ ] Check for official *Deluxe-specific* post-November Wi-Fi repair and actual device Play Protect certification; no cross-model flashing.
+- [ ] **G1:** create independent `launcher/` module (new package ID) and tests/CI. HOME, All Apps, D-pad, app manager, Settings, stores, optional Kodi; no INTERNET permission.
+- [ ] **G1-storage:** verify normal USB/HDD mounting and file-manager/Kodi access on expendable test drives: FAT32, exFAT, NTFS, hotplug, safe eject and powered HDD.
+- [ ] **G2:** inventory stock components and network traffic from isolated network; reversible privacy/launcher changes only.
+- [ ] **G3:** diagnose Wi-Fi logs/firmware/driver/HAL and repair via trusted **model-matched** update if verified.
 
-- [x] Movies / TV Shows / Continue Watching views
-- [x] poster-grid presentation
-- [x] initial Android TV / D-pad focus treatment
-- [x] Recently Added view
-- [ ] search and sort
-- [x] watched/unwatched state
-- [x] subtitle and audio-track selection
-- [ ] multiple media sources and source management
-- [ ] background/resumable rescans for large libraries
-- [ ] visual polish and responsive phone/tablet/TV sizing
+## Conditional — do not begin before safety gates
 
-## M3 — robustness
+- [ ] **G4:** demonstrate *secure* custom boot plus exact-device recovery and maintenance path; otherwise stop firmware work and assess supported replacement hardware.
+- [ ] **G5:** minimal AOSP bring-up and full Android app/USB/remote/network/media compatibility.
+- [ ] **G6:** release security validation — trusted AVB, enforcing SELinux, inspected privileged components, verified XCPE remediation and signed updates.
+- [ ] **G7:** user-approved hardware testing, documented rollback/recovery and release; no deployment without gates passing.
 
-- [ ] database-backed library once schema requirements stabilise
-- [ ] detect removed/renamed files
-- [ ] scan cancellation and progress
-- [ ] metadata refresh policy
-- [ ] migration/versioning tests
-- [ ] broader device, codec and USB-drive validation
+**Current status:** Plan and repository cleanup only. No new launcher build, ADB diagnosis, signed image verification, boot or flash has been performed.
