@@ -1,11 +1,11 @@
 # Secure Android TV platform — KM2 Plus Deluxe
 
 **Status:** Requirements clarified; implementation NOT started  
-**Last research review:** 10 December 2026  
+**Last research review:** 10 December 2026 (XCPE remediation / OTA / Wi-Fi evidence rechecked)  
 **Device:** MECOOL KM2 Plus **Deluxe** (not ordinary KM2 Plus)  
 **Application:** General-purpose minimal Android TV installation; ordinary apps, app stores and USB/HDD access. Kodi is an optional media application, not the OS.  
 **Platform name (working):** SimpleOS; minimal launcher in this repository  
-**Safety principle:** no firmware writes until a recovery path and an authorised custom boot have both been demonstrated.
+**Safety principle:** no firmware writes until a recovery path and an authorised custom boot have both been demonstrated. Analyse OTA artifacts offline first; a signed Google-hosted OTA is not by itself evidence that the image is malware-free.
 
 ## Executive decision
 
@@ -47,11 +47,37 @@ Prioritise:
 7. Reproducible-enough builds, pinned sources, software bill of materials, provenance, documented hashes, security review and rollback.
 8. Clear difference between ad removal, privacy reduction, malware removal and firmware chain-of-trust verification.
 
-### Security evidence motivating project
+### Security evidence, December 2026 incident timeline and confidence
 
-Google Threat Intelligence Group published findings on the XCPE botnet on 2 Nov 2026, involving Videostrong OEM firmware. Synthient listed the model string **KM2PLUSDELUXE** among observed models, but this **does not prove this individual device is infected**. The specific box, firmware and persistent partitions require inspection before declaring any security outcome.
+The project is driven by a **documented firmware-level compromise**, but the exact status of this specific KM2 Plus **Deluxe** has **not** been tested. Separate findings about the OEM family, a related KM2 Plus unit and this particular device.
 
-Do not rely on a factory reset, a malware-scanner result, a DNS block list, or a replacement launcher as proof of elimination of privileged persistence.
+| Date/event | What the evidence actually establishes | Confidence and limitation |
+|---|---|---|
+| **2 Nov 2026:** Google's XCPE report | Google Threat Intelligence attributes deliberate development/operation of the XCPE system-level backdoor to **Videostrong**, with over 1.3 million set-top boxes enrolled. Google disrupted C2 infrastructure and banned Videostrong from future preloaded-Google-app partnerships. | **High** for campaign/attribution; **does not prove** this unit's current state. |
+| **Nov 2026:** Synthient's model list | The literal model string **`KM2PLUSDELUXE`** appears among observed campaign devices. Synthient explicitly says a matching model name alone is insufficient to prove infection. | **High** for model exposure; **unverified** for this unit. |
+| **6–21 Nov 2026:** Community investigations | An independent researcher observed an **ordinary KM2 Plus** update to `C1.3.3` that still contained XCPE, then `C1.3.5_20261111` (installed **21 Nov**) that wiped the unit and removed the inspected XCPE APKs from `/oem` and `/system`. | **Credible device-specific reverse engineering**, but **not** a validated Deluxe firmware diff. Preserve variant distinction. |
+| **20 Nov 2026:** MECOOL firmware announcement / user reports | Firmware rollout involved factory resets; multiple **KM2 Plus Deluxe** owners reported Wi-Fi becoming unusable shortly afterwards, and MECOOL acknowledged investigation of the fault. | **Strong evidence of update-triggered regression**; precise cause unknown. |
+| **28 Nov 2026:** OTA catalogue | A Google-hosted **A/B full OTA**, `C1.3.5_20261111`, `YYC` / `HP4414-MECOOL`, Android 14, patch level **2026-04-05**, with **`wipe=true`**, is catalogued. The OTA catalogue calls it **KM2 PLUS**, and metadata also references Skyworth `HP4424`. | **Useful reproducible comparison artifact**, but its board/target identity must be checked before claiming it matches **Deluxe**. **Never flash** on name similarity. |
+| **6 Dec 2026:** Distributor statement | Nology told MyBroadband that Google/MECOOL pushed forced firmware replacements specifically to remove XCPE. Nology reported testing clean firmware and certification for models it covered, explicitly naming **KM7 Plus / KD3** as available at that point. | **Supports security-remediation purpose**, **does not independently certify the Deluxe as clean**. Google's primary attribution to Videostrong conflicts with Nology's downstream-abuse explanation; prefer Google's evidence. |
+| **Late Nov–10 Dec 2026:** Wi-Fi repair status | Owners report a pending correction and Google certification; as of this research review **no newer Deluxe repair build has been verified here**. | User/customer reports are secondary; periodically recheck the official OTA before work. |
+
+**Do not confuse four distinct claims:** (1) a model appeared in botnet telemetry; (2) a particular firmware image contains or lacks specific XCPE artifacts; (3) a particular *device* is currently clean; (4) its **entire secure boot chain** is independently trustworthy. Each needs different evidence. A reset, no suspicious DNS or a benign malware-scan result does not establish (3) or (4).
+
+**How XCPE persisted:** Google's report identifies a privileged `x.cpe` / `com.oemservice` backdoor, sometimes paired with `com.abc.nexus`, installed from an OEM partition into `/data`. Modules enabled advertising fraud, residential-proxy routing and remote commands. On related KM2 Plus retail images, an independent researcher identified `/system/priv-app/app_xcpe_preset` and `/oem/app_xcpe_ext_sign` as persistence components. These are **investigative leads**, not an exhaustive detection rule. Inventory the partition-level installer, OTA/update services, privileged permission grants, `init` scripts and any other reinstalls, not only the installed package list.
+
+**Remaining signing trust concern:** the independent KM2 Plus analysis found `C1.3.5` system APKs still signed with the platform certificate previously used for XCPE. This shows continuity of a privileged signing **trust boundary**, not proof that the private key was stolen or that new malware remains. Determine whether firmware/OTA boot signatures and platform-APK signing use distinct keys. We must not reuse OEM private keys or claim that retaining this signature automatically makes the remediation malicious.
+
+**Wi-Fi causality:** the emergency firmware is a plausible common cause because of tight timing and reports on Deluxe units; there is **no substantiated evidence of malware intentionally disabling the radio**. Earlier reports claimed Linux kernel versions **5.15.153 → 5.15.196** after updating; treat these as **unverified third-party observations** until measured on a matching target/image. Candidate failures: wrong `vendor_dlkm` module or ABI, device-tree/regulator/PCIe init, radio calibration/firmware loading, Android Wi-Fi HAL/interface mismatch, SELinux rules, or framework network configuration. Validate each hypothesis rather than assuming a broken driver.
+
+### Immediate household-network security policy
+
+- Treat the box as **potentially exposed**; keep it off the trusted home LAN. For read-only investigations, use isolated Ethernet with outbound firewall restrictions, no east-west access to household devices, logging and preferably a sacrificial/test router. Do not sign into personal Google accounts or store unrelated credentials.
+- The reported takedown of C2 domains does not neutralise any remaining privileged backdoor or prevent new infrastructure. Packet capture is a **runtime signal only**, not evidence of an uninfected image.
+- Do not downgrade to any XCPE-era image for convenience, run an untrusted 'XCPE cleaner', disable OTA blindly, or sideload APKs from random mirrors. Temporary stock mitigations cannot satisfy the SimpleOS security acceptance criteria.
+- For any suspected compromised box that previously accessed the main LAN, review router/DNS logs and LAN exposure; rotate credentials **only if there is evidence or credible possibility of exposure**, using a separate trusted device. Avoid indiscriminate assumptions about stolen accounts.
+- Keep private serial numbers, MAC addresses, Google identifiers, certificates/keys, Wi-Fi credentials and full customer logs **off public GitHub**. Store only redacted logs, hashes and evidence provenance.
+
+**Incident source quality:** Google's primary attribution and protocol analysis: https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet ; model strings/IOCs: https://github.com/synthient/public-research/blob/main/2026/11/Videostrong/README.md ; hands-on **KM2 Plus, not Deluxe** teardown: https://github.com/javier3822007/xcpe-mecool-km2plus ; distributor statement (6 Dec): https://mybroadband.co.za/news/security/681545-google-and-supplier-fixing-compromised-android-tv-boxes-that-are-popular-in-south-africa.html .
 
 ## 2. Repository baseline and development boundaries (10 Dec 2026)
 
@@ -83,17 +109,28 @@ Reported hardware from a published teardown of a KM2 Plus Deluxe sample:
 - Eardatec 8852BER3BB wireless module, reported Realtek RTL8852BE family; do **not** assume every revision uses identical IDs, radio firmware or kernel module.
 - Realtek RTL8211P Ethernet in reviewed sample.
 - Published retail specifications: 4 GB RAM / 32 GB storage, HDMI/USB, Wi-Fi 6; verify specific unit.
-- The reported 2026 November OTA build **C1.3.5_20261111** has been associated with factory reset and Wi-Fi failures. The actual build running on the box is **not captured here**.
+- A verified OTA metadata **lead** is the 886.64 MB full A/B `C1.3.5_20261111` Android 14 payload in OTAChecker (Google-hosted download), target `YYC` / `HP4414-MECOOL`, `wipe=true`. **OTAChecker labels this KM2 PLUS; do not assume it is the correct image for DELUXE**. Compare on-device fingerprint and board/boot/product names before using it even for a model-specific conclusion.
+- The reported 2026 November OTA build **C1.3.5_20261111** has been associated with factory reset and Deluxe Wi-Fi failures. The actual build running on this user's box is **not captured here**. Compare OTA signature, payload metadata and partition names with the actual target.
 
 ### Required physical inspection
 
 1. Record exact model label, serial only in private notes (not public Git), PCB/board revision if safely inspectable, original OS/OTA date and hardware configuration. Avoid opening the device unless needed and with power removed.
 2. Record Android build fingerprint, security patch date, kernel version/config, bootloader state, verified-boot status, partition map, mounted partitions, PCIe/USB IDs and installed package inventory. Confirm diagnostic commands available on the retail firmware.
 3. Identify whether Wi-Fi cannot toggle on, toggles but discovers no SSIDs, fails to authenticate, or disconnects. Test 2.4/5 GHz only on an isolated test network; collect logs and compare reboot.
-4. Identify WLAN kernel driver/firmware filenames, **real PCI or bus ID**, Android Wi-Fi HAL variant, SELinux denials, MAC/calibration data availability, rfkill/power management and regulatory domain.
-5. Determine recovery buttons, recovery/download mode, USB burn tool / Amlogic flashing mode, UART pads (if needed), eMMC boot partitions, A/B or non-A/B layout, dynamic partitions, AVB key enrollment availability and whether any documented external boot is possible.
+4. Identify WLAN kernel driver/firmware filenames, **real PCI or bus ID**, Android Wi-Fi HAL variant, `vendor_dlkm` and `odm_dlkm` module inventory, kernel module version/ABI, SELinux denials, MAC/calibration data availability, rfkill/power management and regulatory domain. Compare kernel version to any earlier recorded value; do not assume a community-reported version applies.
+5. Determine recovery buttons, recovery/download mode, USB burn tool / Amlogic flashing mode, UART pads (if needed), eMMC boot partitions, A/B or non-A/B layout, dynamic partitions, AVB key enrollment availability and whether any documented external boot is possible. **A/B OTA metadata for a related image is not proof of the Deluxe partition layout or a safe rollback slot**.
 6. Capture a **device-specific, checksummed restore path** and a **known-good original firmware image** from a trustworthy source before a single write. Back up device-specific calibration, MAC addresses and unique partitions by supported read-only procedures. Never share these in a public repository.
-7. Investigate the MECOOL official corrective OTA and compare it with current firmware before attempting custom WLAN fixes.
+7. Investigate the MECOOL official corrective OTA and compare it with current firmware before attempting custom WLAN fixes. Record **the date actually observed**, target build fingerprint, hardware identity, signature and SHA-256, not only the announcement date. Verify a model-specific fix by testing Wi-Fi; a published OTA or certificate does not guarantee functionality.
+
+### Read-only firmware acquisition and evidence handling
+
+1. Locate exact-device OTA links through **MECOOL's official downloads** and Google update metadata. The [C1.3.5 OTA catalogue entry](https://otachecker.com/ota/3011) is a **research lead, not an authorised Deluxe flash file**. Do not store large OTA archives in public Git; store the source URL, access date, SHA-256 and build metadata only.
+2. Offline inspect `META-INF/com/android/metadata`, `payload_properties.txt`, update package signature, `payload.bin` and its partition manifest using reputable, pinned, reproducible tools. The catalogue reports `type=AB`, `wipe=true`, patch `2026-04-05` and nine named partitions including `vendor_dlkm`, `odm_dlkm`, `boot`, `vendor` and `system`; confirm these from the downloaded bytes rather than relying on a catalogue transcript.
+3. Extract the available **old and remediated** images *offline* into a sandbox: compare `system`, `product`, `system_ext`, `vendor`, `odm`, `oem` where present, `boot`, `dtbo`, and driver modules. A missing `oem` in one payload manifest does **not** alone prove that the device partition was erased; verify actual post-update mounts/content.
+4. Record for every artifact: exact hardware/build applicability; download origin; filename; SHA-256; signer/cert fingerprint; format; OTA preconditions; build timestamp vs actual delivery date; partition map and presence/absence of each indicator. Treat files as untrusted input to sandboxed parsers.
+5. Preserve a known-good **recovery** image separately from an older **infected study sample**; never confuse the two. Do not boot the sample, run malware, redistribute proprietary dumps or send suspected malware to generic cloud scanners without reviewing privacy/legal implications.
+
+**Analysis deliverables:** machine-readable `firmware-manifest` (hashes/versions/targets only), redacted `wifi-diff` table (file/module/driver/config changes), redacted `xcpe-diff` table (path/package/signature/privileges/persistence), and an explicit **unknowns** section. No clean/safe labels without independent evidence.
 
 ### Read-only ADB starting point (only if ADB can be enabled safely)
 
@@ -178,6 +215,21 @@ Collect:
 - Compare a known-good signed older release and corrected official OTA **offline by extraction/diff first**, without flashing.
 - Determine whether the regression is in radio firmware, kernel driver/PCIe, Android vendor HAL/framework configuration or boot/device-tree power sequencing.
 
+### Regression isolation matrix (driver fix should be a consequence, not a guess)
+
+| Observation | First likely layer to inspect | Evidence to collect |
+|---|---|---|
+| Wi-Fi toggle absent/turns itself off | Framework, Wi-Fi HAL service, missing WLAN device/driver | `dumpsys wifi`, init service status, relevant `logcat`, SELinux denials |
+| WLAN PCI/bus device absent | Device-tree power/clock/PCIe, pinmux, board mismatch | `/sys/bus/pci/devices`, boot logs, regulators, exact PCB ID |
+| Bus device exists but module cannot bind | `vendor_dlkm`/kernel ABI/signature/module dependencies | `uname -a`, `/proc/modules`, module `modinfo` when available, kernel log |
+| Module loads but firmware request fails | Missing/wrong Realtek firmware/calibration/regulatory setup | Firmware load-path errors, hash/version, `vendor/odm` comparison |
+| Interface exists but won't scan or associate | Driver/HAL/config/coexistence/SELinux | HAL and supplicant logs, `wlan0` state, 2.4/5 GHz isolated AP scan |
+| Connects but no internet | DHCP, DNS, captive portal, network policy, clock | `dumpsys connectivity`, DNS and DHCP state; isolated network flow logs |
+
+**Comparison order:** verified known-good build → `C1.3.5` remediation build → any corrected official build. Diff the changed kernel, `boot`/DTB, `vendor_dlkm`/modules, firmware files, HAL and init/SELinux together. A module present in the image is not proof it loads; a network icon is not proof Wi-Fi hardware works. Avoid grafting potentially vulnerable old `vendor` or `oem` partitions wholesale into a new image. Confirm firmware radio calibration is model/board specific.
+
+**Practical first outcome:** if logs show a narrowly fixable missing firmware/module/configuration issue, write a targeted patch **for a safe nonpersistent test image only**, after G4 is met. If not, record the evidence and wait for an OEM signed fix or consider alternate hardware. No arbitrary driver compilation or model-cross-flashing.
+
 ### Repair order
 
 1. **Prefer** a correctly signed, model/revision-matched official Wi-Fi fix, if it exists and has acceptable security evidence.
@@ -186,7 +238,7 @@ Collect:
 4. Upstream Linux Realtek **rtw89** is a useful reference, **not** drop-in Android driver code. Driver choice depends on actual chipset and kernel ABI; inspect license, source integrity, module signatures and Android HAL requirements.
 5. Maintain Bluetooth coexistence, calibration/NVRAM, 2.4/5 GHz, WPA2/WPA3 as device supports, suspend/resume, MAC persistence and lawful radio regulatory configuration.
 
-**G3:** after five cold boots and standby/resume tests on isolated network: Wi-Fi enables, scans, authenticates, obtains IP/DNS, sustains transfer, reconnects after AP restart; no relevant kernel errors. Compare Ethernet baseline. Failure leaves firmware work blocked, not assumed solved.
+**G3:** on a correctly identified unit and build, after five cold boots and standby/resume tests on isolated network: Wi-Fi enables, scans, authenticates, obtains IP/DNS, sustains transfer, reconnects after AP restart; no relevant kernel errors, and the corrected module/HAL identified in logs. Compare Ethernet baseline. A driver fix must not bring XCPE-era image components back. Failure leaves firmware work blocked, not assumed solved.
 
 ## 7. Stage 4 — Reverse-engineering and independent firmware feasibility
 
@@ -196,8 +248,8 @@ Collect:
 
 - Acquire exact-device legitimate factory and OTA images (current, known-good baseline and patched candidate where available). Record origin, integrity hashes, version, revision, signature and licensing.
 - Offline unpack Amlogic image/update containers; identify GPT/dynamic super layout, boot/vendor_boot/dtbo/vbmeta, odm/oem/product/system/vendor partitions; inspect init rc, SELinux, app permissions, privileged APKs, kernel/DTB, Wi-Fi firmware/HAL and boot-chain metadata.
-- Static audit for XCPE-like privileged packages, hidden installation code, autostart mechanisms and network endpoints. Use Google/Synthient indicators only as *leads*; absence of indicators does not certify cleanliness.
-- Generate a documented inventory of proprietary components, their versions/licences/need and any alternatives.
+- Static audit for XCPE-like privileged packages, hidden installation code, autostart mechanisms and network endpoints. Specifically inspect `x.cpe`, `com.oemservice`, `com.abc.nexus`, `app_xcpe_preset`, `app_xcpe_ext_sign`, `com.oem.qa` and any OEM loader / self-installer chains; examine Google/Synthient indicators and the independent KM2 Plus research as **leads**, not signatures proving all variants. Validate exporter permissions and binder/content-provider access for vendor package installers, `com.sdt.ota` and `com.sdt.producttest` if present. A static export flag requires exploitability testing before being called exploitable; do not blindly disable OTA on the real box.
+- Generate a documented inventory of proprietary components, their versions/licences/need and any alternatives. Distinguish Android **APK platform signer**, OTA **package signer**, AVB **vbmeta/boot signer**, immutable ROM and bootloader/TEE keys; one reused certificate does not prove private-key compromise, but it leaves an explicit trust dependency.
 - Seek OEM kernel source/GPL obligations, Amlogic platform and board sources, CodeLinaro/AOSP reference trees, Skyworth board support packages, community device trees and CoreELEC documentation.
 - Do **not** publish proprietary binaries, unique partitions or credentials in this repository; keep a local hash manifest and sanitized results.
 
@@ -206,7 +258,7 @@ Collect:
 1. **Boot authority:** Is bootloader unlock permitted? Is a user AVB key supported? Can signed third-party images boot without weakening persistent device integrity?
 2. **Recovery:** Can a failed boot be restored using a trusted, reproducible method? Is this independently demonstrated on the exact unit, preferably on external media or a spare test unit?
 3. **Vendor support:** Can display/GPU, remote IR/Bluetooth, Ethernet, Wi-Fi, audio, USB, HDMI CEC, suspend/wake and Kodi hardware decoding work with audited or replaceable vendor pieces?
-4. **Security:** Is a locked, owner-verifiable chain of trust and enforcing SELinux attainable? If not, compare the actual threat tradeoff of an unlocked device versus the OEM build; do not describe 'unlocked and rootable' as inherently more secure.
+4. **Security:** Is a locked, owner-verifiable chain of trust using **our own** release keys and enforcing SELinux attainable? Can we **remove trust** in OEM platform apps/privileged installers while still running needed vendor blobs? If not, compare the actual threat tradeoff of an unlocked device versus the OEM build; do not describe 'unlocked and rootable' as inherently more secure. Signing an image with new keys is not equivalent to being able to enroll those keys into the hardware boot chain.
 5. **Upgradeability:** Can we maintain patch levels and sign/ship updates with versioned rollbacks and keys kept off the device/repo?
 6. **Reproducibility:** Are all essential sources/components obtainable legally and version-pinned?
 
@@ -247,11 +299,19 @@ Collect:
 
 - Boot chain verifies expected image or documented residual limitations.
 - SELinux enforcing; no unapproved privileged packages/daemons.
-- Network analysis shows no unexpected background endpoints after clean boot and idle; allow documented OS time/update checks only if chosen.
+- Network analysis shows no unexpected background endpoints after clean boot and idle across cold boot, update, first-launch and app-install scenarios (IPv4 **and** IPv6; DNS, direct IP and TLS endpoints); allow only documented OS time/update checks if chosen. A quiet trace is necessary but not sufficient to prove safety.
 - Kotlin launcher has no network permission or hidden services. Kodi and any add-on use separate appropriately bounded permissions.
 - Latest feasible Android security patch support, dependency vulnerability review and update route are documented.
 - Release hashes, signing, provenance, rollback image and recovery steps exist.
 - The firmware can boot and restore after power loss, failed update and interrupted app upgrades, with no loss of device calibration.
+
+### Security release evidence required before the word “clean” or “secure”
+
+Document and verify **both** negative evidence (no known malicious components and no unexpected traffic) **and** positive controls (known privileged source, trusted updater, AVB state, patch provenance, SELinux, reproducible input manifest and rollback). A signed build is only as trustworthy as the signing authority, build pipeline and retained privileged binaries.
+
+Maintain a **residual trust table**: boot ROM, bootloader, TEE, HDCP/DRM, codecs, GPU/video firmware, Wi-Fi radio, kernel HALs. For each: source, hash/version, signing authority, ability to audit/replace, exposed privilege, security updates and accepted risk. If a critical closed component remains unverifiable, state **reduced exposure**, not **malware-free**, and keep network isolation as appropriate.
+
+Document what would falsify the security claim: formerly removed package reappears, vendor updater installs silent code, unexpected network service reappears, SELinux permissive state, AVB verification disabled, bootloader impossible to relock safely, or critical vendor blobs with no credible patch path. Any such failure blocks release and should trigger a stop/go review.
 
 ## 9. Validation matrix and acceptance gates
 
@@ -259,12 +319,13 @@ Collect:
 |---|---|---|
 | R0 — repository safe | Baseline inspected, unrelated PR preserved, plan isolated | **Passed for inspection** |
 | G0 — exact device inventory | Build/kernel/partitions/boot state, Wi-Fi ID, recovery candidate | **Unverified** |
+| G0a — security/OTA evidence | Redacted per-build firmware manifests, hashes, exact variant matching, XCPE persistence/signing audit | **Unverified** |
 | G1 — launcher/apps | Home and All Apps work; normal Android installer/settings; optional Kodi; vetted no-login app store | **Unverified** |
 | G2 — stock audit | No unwanted ads with launcher, reversible package changes, measured network | **Unverified** |
 | G3 — Wi-Fi | Reliable radio and network across reboot/resume, known driver/HAL root cause | **Unverified** |
 | G4 — firmware feasibility | Authenticated third-party boot + reliable recovery without worsening security | **Unverified / hard stop for flashing** |
 | G5 — AOSP functional | Display, remote, Ethernet, Wi-Fi, app installs/stores, USB/HDD mounting/filesystems, Kodi/media modes | **Unverified** |
-| G6 — security | AVB/SELinux, reviewed blobs, bounded network traffic, patch/update/rollback | **Unverified** |
+| G6 — security | Owner-verifiable AVB or explicit no-go, SELinux, reviewed privileged blobs/signers, XCPE-removal evidence, bounded IPv4/IPv6 network traffic, patch/update/rollback | **Unverified** |
 | G7 — release | Recovery-tested, release-signed, rollback documented, owner hardware acceptance | **Unverified** |
 
 **Minimum functional test cases**
@@ -281,8 +342,10 @@ Collect:
 | Risk | Consequence | Control / stop condition |
 |---|---|---|
 | Locked Skyworth/Amlogic bootloader or OEM-signed chain | Cannot boot unsigned custom OS | **STOP** flashing until a tested legal owner-trust path is found |
+| Misidentifying YYC/HP4414 ordinary KM2 Plus OTA as Deluxe image | Destructive/wrong flash, lost boot or driver | Match **full build fingerprint and board** on actual box; catalogue images are *analysis only* until then |
 | Irreversible partitions or calibration loss | Brick / no Wi-Fi / lost DRM keys | Backups and device-specific unbrick; stop if unavailable |
 | Trusted execution environment and video blobs remain closed | Cannot prove complete OS trust | Inventory residual risk, don't claim total malware removal |
+| OEM APK platform signer reused after XCPE removal | Previously privileged signer remains a trusted authority | Do not trust old signing key by default; distinguish APK/OTA/AVB keys, inspect privilege grants, consider independently controlled build keys |
 | Wi-Fi radio identity differs across revisions | Wrong driver/firmware causes malfunction | Collect real bus ID, kernel and firmware before coding |
 | Missing Amlogic Android HAL/media support | Kodi loses 4K/HDR/acceleration | Demonstrate capability before swapping daily-use OS |
 | Unlocking disables AVB / leaves OS rootable | May be less secure than vetted stock | Formal threat tradeoff; do not automatically proceed |
@@ -299,11 +362,13 @@ Collect:
 **Session A — no firmware writes**
 1. Fetch latest main and inspect local worktree status, AGENTS.md if subsequently introduced, current docs/tests and open PR #1; preserve all unrelated edits.
 2. Gather G0 read-only ADB logs and board details from device on an isolated test network; sanitise artifacts. Record verified fact vs inference.
-3. Inspect vendor/measured network traffic. Compare November OTA and any newly released official patch. Do not automatically update the box.
-4. Confirm whether user-trusted boot + recovery is realistic; document blocking evidence early.
-5. Create smallest independent launcher with All Apps/Store/Files/Settings plus optional Kodi; test normal installer, no-login store and D-pad; keep existing media player unchanged.
-6. Run focused tests and existing CI command, review the exact diff, report Passed/Failed/Blocked/Unverified.
-7. Add actual results to docs/hardware/ (no serials/MACs/firmware dumps) and update relevant roadmap only when work happens. Open narrow PR(s) for code, no automatic merging/deployment.
+3. Acquire **offline** the exact-device, version-matched signed OTA as allowed and hash/inspect it; log publicly visible metadata separately from private firmware dumps. Compare November remediation and any newly released corrected build, including `oem/system/vendor_dlkm` and signing changes. Do not automatically update the box or assume ordinary KM2 Plus image is Deluxe-compatible.
+4. Inspect the package-level XCPE installer chain, privileged APKs, signer certificates, exported services and measured IPv4/IPv6 traffic on the isolated network. Record clear **observed vs inferred** conclusions and residual risks.
+5. Diagnose Wi-Fi with the regression matrix and record whether **driver, firmware, HAL or network** is actually failing. Separate the security-removal OTA from Wi-Fi correction builds.
+6. Confirm whether user-trusted boot + recovery is realistic; document blocking evidence early.
+7. Create smallest independent launcher with All Apps/Store/Files/Settings plus optional Kodi; test normal installer, no-login store and D-pad; keep existing media player unchanged.
+8. Run focused tests and existing CI command, review the exact diff, report Passed/Failed/Blocked/Unverified.
+9. Add only **redacted** actual results to docs/hardware/ (no serials/MACs/firmware dumps) and update relevant roadmap only when work happens. Open narrow PR(s) for code, no automatic merging/deployment.
 
 **Session B — only if G4 feasibility and recovery proven**
 1. Freeze baseline artifacts and reproducible restore; document explicit rollback.
@@ -319,8 +384,11 @@ Provide only the exact necessary command/physical action, its expected output, d
 ## 12. Research sources / links (accessed or checked 10 Dec 2026)
 
 Official and primary sources:
-- Google Threat Intelligence Group, **Shutting the Door on the XCPE Botnet** (2 Nov 2026): https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet
+- Google Threat Intelligence Group, **Shutting the Door on the XCPE Botnet** (2 Nov 2026), primary attribution, stages and C2: https://cloud.google.com/blog/topics/threat-intelligence/shutting-the-door-on-the-xcpe-botnet
 - Synthient, Videostrong XCPE research and **model-name caveat**: https://github.com/synthient/public-research/blob/main/2026/11/Videostrong/README.md
+- **Independent image-level investigation of ordinary KM2 Plus (NOT Deluxe)**, XCPE paths, `C1.3.5` cleanup, persistent platform signer and remaining exposed components: https://github.com/javier3822007/xcpe-mecool-km2plus
+- **OTA metadata lead** for `YYC` / `HP4414-MECOOL` `C1.3.5_20261111` (full A/B OTA, `wipe=true`, relevant partition list; labeled ordinary KM2 Plus): https://otachecker.com/ota/3011
+- **Nology/MyBroadband distributor statement (6 Dec 2026)**, forced security remediation and their assurance (applies to tested models; do not transfer to Deluxe): https://mybroadband.co.za/news/security/681545-google-and-supplier-fixing-compromised-android-tv-boxes-that-are-popular-in-south-africa.html
 - MECOOL official firmware download page: https://www.mecool.com/pages/android-tv-box-download
 - MECOOL KM2 Plus Deluxe Android 14 announcement (previous build C1.2.7_20250822): https://www.mecool.com/blogs/news/mecool-km2-plus-deluxe-android-14-update
 - MECOOL KM2 Plus Deluxe specifications: https://www.mecool.com/products/mecool-km2-plus-deluxe
@@ -337,13 +405,15 @@ Official and primary sources:
 Secondary leads, **not proof for this unit**:
 - KM2 Plus Deluxe hardware teardown (Eardatec module; verify module ID): https://www.ixbt.com/live/tv/mecool-km2-plus-delux-tv-boks-na-amlogic-s905x-j-s-wifi6-podderzhkoy-dolby-atmos-dolby-vision10-i-hdr10.html
 - CoreELEC forum boot experiments: https://discourse.coreelec.org/t/coreelec-on-mecool-km2-plus-deluxe/50659
-- Community 2026 Wi-Fi failures: https://www.reddit.com/r/AndroidTV/comments/1y0llfb/mi_mecool_km2_plus_deluxe_ya_no_agarra_internet/
+- Community 2026 **Deluxe** Wi-Fi failures, delayed fix and user-reported support communication (**unverified**): https://www.reddit.com/r/AndroidTV/comments/1y0llfb/mi_mecool_km2_plus_deluxe_ya_no_agarra_internet/
+- MECOOL 20 Nov announcement (site content may not display in automated text view): https://www.mecool.com/blogs/news/mecool-firmware-update-announcement
+- Community discussion distinguishing ordinary KM2 Plus from Deluxe: https://www.reddit.com/r/AndroidTV/comments/1y189j4/mecool_firmware_update_announcement/
 
 ### Open questions to resolve from real hardware
 
 - Exact PCB revision, active build, boot state, Wi-Fi bus identifier, failing component and signed recovery image?
 - Is secure user-controlled boot possible on this exact model?
-- Can current AOSP and Kodi use GPU/video decoding, HDMI CEC, audio and Wi-Fi without trusting OEM privileged software?
+- Can current AOSP run **ordinary Android apps, Kodi, safe USB/HDD mounts**, GPU/video decoding, HDMI CEC, audio and Wi-Fi without trusting OEM privileged software?
 - Is the board worth sustaining with security updates, or is secure replacement hardware more economical?
 
 ## 13. Next decision
