@@ -1,7 +1,7 @@
 # Secure Android TV platform — KM2 Plus Deluxe
 
 **Status:** Research plan refreshed; legacy media player removed on this PR branch; launcher and custom firmware NOT yet implemented  
-**Last research review:** 10 December 2026 (XCPE remediation / OTA / Wi-Fi evidence rechecked)  
+**Last research review:** 11 December 2026 (virtual development workflow added; XCPE/OTA/Wi-Fi research reviewed 10 Dec)  
 **Device:** MECOOL KM2 Plus **Deluxe** (not ordinary KM2 Plus)  
 **Application:** General-purpose minimal Android TV installation; ordinary apps, app stores and USB/HDD access. Kodi is an optional media application, not the OS.  
 **Platform name (working):** SimpleOS; minimal launcher in this repository  
@@ -108,6 +108,47 @@ Repository: https://github.com/dannykeat/Simple-Media-Centre
 - `scripts/` — minimal read-only diagnostic helpers if needed.
 
 Set up new tests and CI **with the first actual launcher source**, not before it exists. Avoid speculative dependencies, Kodi forks, duplicate media scanners, TMDB implementations and generic privileged services.
+
+## 2A. Virtual development environment — fast feedback without flashing (planned)
+
+**Decision:** create a **functional Android TV virtual device, not an exact KM2 Plus Deluxe hardware emulator**. Use virtualization to develop/test the new launcher, Android package handling, stores, permissions, Kodi and most file-manager workflows. Use **offline firmware analysis + the real box** for Amlogic/Realtek boot chain, radio, USB, hardware media and recovery. Do not turn full SoC emulation into an early project requirement: modelling proprietary Amlogic secure world, PCIe/Wi-Fi, video, boot ROM and OEM boards would be another large reverse-engineering project and still wouldn't validate real-world device safety.
+
+### V0 — quickest route: Android Studio Android TV virtual device (Windows)
+
+- On a developer PC with **AMD-V/SVM** enabled, install Android Studio, SDK Platform Tools and Android Emulator; use **Windows Hypervisor Platform (WHPX)** for hardware-accelerated **x86_64** TV AVD on Windows 11. Confirm hypervisor available with `emulator -accel-check` before assuming acceleration works. Avoid ARM64 guest image on an AMD/x86 host for routine iteration due to unavailable matching VM acceleration.
+- Create an **Android TV** virtual device with an Android version near the target firmware (**Android 14/API 34 for baseline if available**) plus a second newer API image only if specific compatibility tests require it. Use 1080p TV layout, a representative DPI, D-pad keys and no touch assumption. Prefer a **Google APIs/TV image only to test compatibility**, not as proof of a Google-free AOSP system.
+- Start with a **pristine snapshot**; install independent `launcher/` app via ADB, explicitly select it as the Home handler, then test All Apps, ordinary LAUNCHER and LEANBACK_LAUNCHER apps, Settings, Back/Home, focus, keyboard/mouse fallback, app crashes and recovery. Do not delete the original Home handler from the emulator.
+- Install official Kodi and sample publisher-signed apps through user-confirmed workflows. Test F-Droid without sign-in, and Aurora anonymous mode **only when compatible with the chosen image**; record failures due to image architecture, Google dependencies or bot detection instead of declaring the platform incompatible.
+- Populate the emulator's **simulated SD/shared storage** with synthetic filenames and test file picker, DocumentsUI, SAF grants, MediaStore access, unicode, >4 GiB images when suitable, and Kodi's ordinary Android file APIs. **Not a real USB test:** Google notes Android Emulator has **no virtual USB controller**; hotplugging a host HDD, actual vold/USB mass storage, NTFS/exFAT drivers, power and physical mount behaviour remain hardware-only.
+- Maintain clean/reproducible snapshots: pre-install, launcher working, app/store test, and known regression. Avoid embedding personal accounts, credentials or untrusted APKs in shared snapshots. Automate narrowly (build → install → a few ADB/UI smoke tests) while routine visual checks stay with the user.
+
+**V0 acceptance gate:** emulator boots consistently; new launcher/Home and D-pad operate; Settings and original Home remain recoverable; representative app install/uninstall and simulated storage access pass; APK unit/lint checks pass. All actual box hardware/security gates **remain Unverified** even if V0 passes.
+
+### V1 — AOSP OS-level virtual test: Cuttlefish (deferred until firmware design)
+
+- When real firmware feasibility has been investigated, develop the **platform image** separately with **Google Cuttlefish** on a Linux host with usable **KVM**. Test PackageManager, PermissionController, DocumentsUI, SELinux policy, init services, proprietary-package exclusion, verified configurations, updater UX and non-privileged app runtime. Cuttlefish on Windows/WSL2 is *not* the default starting point; nested KVM can complicate setup. Prefer a dedicated Linux environment if this stage becomes justified.
+- A full AOSP build is a substantial engineering step, not equivalent to starting a TV emulator. Google's current host planning recommendation is at least **400 GB free disk space** for source and build; check actual storage before fetching. Keep Git/AOSP checkouts, downloaded firmware samples and build outputs out of this small application Git repository.
+- Cuttlefish emulates **generic Android virtual HALs**, not the KM2 Plus Deluxe's Amlogic S905X4-J SoC, Skyworth/MECOOL boot chain, Realtek WLAN PCIe module or vendor media decoders. A green Cuttlefish build does **not** validate AVB key enrollment, device firmware compatibility, true Wi-Fi, USB/HDD drivers, HDCP/HDR or hardware recovery.
+
+**V1 acceptance gate:** independently built AOSP image boots in Cuttlefish, no-login base OS functions as designed, expected packages/SELinux and network policies pass, and required features are demonstrated with virtual HALs. All target-board tests remain separately blocked until real-device testing.
+
+### V2 — device-in-loop validation: the real MECOOL unit (always required)
+
+- Before first write: read-only inventory and exact-firmware OTA comparison, an **independently demonstrated recovery path**, and G4 secure custom-boot feasibility. Keep the box network-isolated.
+- Test real USB flash drive/HDD FAT32/exFAT/NTFS, physical ports/power, Bluetooth and IR remote, Wi-Fi/RTL8852BE driver and firmware, Ethernet, HDMI CEC, hardware codecs/HDR, suspend/resume, signed boot/rollback.
+- Feed sanitized ADB/logcat/kernel logs back into reproducible virtual or unit-level test cases where possible (for example: no Wi-Fi HAL service, missing DocumentsUI or storage permission denied). **Mocks reproduce Android framework failure handling, not the electrical or kernel failure itself.**
+- Do not execute XCPE samples in a normal Android TV emulator. **Static analysis** of properly sourced firmware and sanctioned malware research remain in an isolated offline environment; never conflate malware execution or a quiet VM trace with proof the real firmware is clean.
+
+**Final rule:** ship nothing to the real box based only on emulator/Cuttlefish success. V0 and V1 accelerate UI/platform work; G0/G3/G4/G5/G6/G7 still require target evidence.
+
+Official developer references:
+- Android TV AVD: https://developer.android.com/training/tv/get-started/create
+- Android Emulator/AVD: https://developer.android.com/studio/run/emulator ; https://developer.android.com/studio/run/managing-avds
+- Windows AMD/WHPX acceleration: https://developer.android.com/studio/run/emulator-acceleration
+- USB limitations: https://developer.android.com/studio/run/advanced-emulator-usage
+- AVD snapshots: https://developer.android.com/studio/run/emulator-snapshots
+- Cuttlefish with Linux/KVM: https://source.android.com/docs/devices/cuttlefish/get-started
+- AOSP build host requirements: https://source.android.com/docs/setup/start/requirements
 
 ## 3. Hardware and firmware evidence gathering — Stage 0 (mandatory)
 
