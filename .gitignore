@@ -8,3 +8,16 @@ local.properties
 .externalNativeBuild/
 .cxx/
 app/build/
+# Build and device artifacts are local only; never upload public firmware or secrets.
+/launcher/build/
+/local-artifacts/
+/firmware-images/
+/device-dumps/
+/docs/hardware/raw/
+/downloads/
+*.keystore
+*.jks
+*.p12
+*.key
+.env
+.env.*
