@@ -11,6 +11,8 @@ Single source of implementation detail, safety gates and research evidence: [Sec
 
 ## Next — non-destructive
 
+- [ ] **E0:** local Qwen4 verifies intended branch/worktree, tools (JDK/Android SDK/Gradle), emulator availability and records actual results in docs/WORKLOG.md. No old player build exists on this branch.
+- [ ] **V0:** Android TV x86_64 emulator available with working D-pad/Home and stable baseline snapshot; **not evidence of real USB/Wi-Fi/boot compatibility**.
 - [ ] **G0:** read-only exact-unit build fingerprint, board revision, Wi-Fi identifier, bootloader/AVB state and redacted evidence. Do not publish device serials, MAC addresses, credentials or private images.
 - [ ] **G0a:** verify exact-Deluxe OEM OTA/recovery provenance, XCPE component removal and signing trust; record actual security patch.
 - [ ] Check for official *Deluxe-specific* post-November Wi-Fi repair and actual device Play Protect certification; no cross-model flashing.
