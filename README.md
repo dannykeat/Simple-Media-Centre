@@ -19,6 +19,7 @@ We have abandoned the previous custom player, TMDB scraper, media scanning and p
 The November 2026 XCPE compromise and subsequent firmware updates are reasons to investigate the device; a custom launcher **cannot** make a compromised stock OS clean. Wi-Fi loss after update is reported but its actual root cause on this unit is not proven.
 
 **Canonical plan and research sources:** [Secure Android TV — KM2 Plus Deluxe](docs/plans/secure-android-tv-km2-plus-deluxe.md)  
-**Execution milestones:** [ROADMAP.md](ROADMAP.md)
+**Execution milestones:** [ROADMAP.md](ROADMAP.md)  
+**Local Qwen4 / Strata start here:** [AGENTS.md](AGENTS.md) → [Local LLM handover and bounded tasks](docs/LOCAL-LLM-HANDOVER.md) → [Implementation worklog](docs/WORKLOG.md). The agent is expected to write its own concise evidence/notes to that worklog, update ROADMAP only when gates actually pass, and preserve the canonical plan.  
 
 This branch intentionally has **no Android build/test workflow** until a new launcher is implemented. Build, hardware and security gates are unverified unless explicitly recorded otherwise.
