@@ -419,6 +419,8 @@ Document what would falsify the security claim: formerly removed package reappea
 
 ## 11. Execution checklist for Codex / local hardware session
 
+**Local Qwen4 / Strata workflow:** Read repository [AGENTS.md](../../AGENTS.md), execute one verified task from [docs/LOCAL-LLM-HANDOVER.md](../LOCAL-LLM-HANDOVER.md), and keep evidence/statuses in [docs/WORKLOG.md](../WORKLOG.md). These files provide the compact self-contained task queue, safety rules and persistent notes; do not duplicate this 60k+ character research plan in new work logs. Start with E0 (local inventory) then L0 (independent launcher) or F0 (offline OTA evidence). Follow the V0 emulator gate before claiming app UI validation. No local model may infer or waive G4 hardware flashing requirements.
+
 **Session A — no firmware writes**
 1. Start from the current SimpleOS work branch/PR #2, inspect status, AGENTS.md if subsequently introduced, current docs/tests and open PRs; preserve all unrelated edits. Do not begin by restoring the retired player from main.
 2. Gather G0 read-only ADB logs and board details from device on an isolated test network; sanitise artifacts. Record verified fact vs inference.
