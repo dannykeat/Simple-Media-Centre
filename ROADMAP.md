@@ -1,6 +1,6 @@
 # SimpleOS roadmap
 
-Single source of implementation detail, safety gates and research evidence: [Secure Android TV plan](docs/plans/secure-android-tv-km2-plus-deluxe.md).
+Single source of implementation detail, safety gates and research evidence: [Secure Android TV plan](docs/plans/secure-android-tv-km2-plus-deluxe.md). **Local Qwen4 execution:** [AGENTS.md](AGENTS.md), [bounded task handover](docs/LOCAL-LLM-HANDOVER.md), and [evidence worklog](docs/WORKLOG.md). Task IDs E0/L0/L1/L2/F0/F1/F2 are defined in the handover; this roadmap tracks only milestone completion.
 
 ## Completed repository work
 
